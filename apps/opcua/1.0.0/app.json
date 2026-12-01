@@ -1,0 +1,38 @@
+{
+  "id": "opcua",
+  "name": "OPC UA Server",
+  "version": "1.0.0",
+  "description": "Serves every NCD sensor to OPC UA clients (SCADA, historians, MES) with typed nodes, engineering units, health and history, secured with certificates and user accounts.",
+  "minPlatformVersion": "2.10.0",
+  "entries": {
+    "api": "backend/api/index.js",
+    "ingest": "backend/ingest/index.js",
+    "frontend": "frontend"
+  },
+  "capabilities": ["data:read", "telemetry:subscribe", "net:listen", "mcp:tools"],
+  "listens": [{ "id": "opcua", "title": "OPC UA (opc.tcp)" }],
+  "provides": {
+    "reads": [
+      {
+        "id": "server_config",
+        "title": "OPC UA server connection settings",
+        "description": "How an OPC UA client connects to this gateway: whether the server is switched on and listening, which addresses may reach it (network.scope 'private' means private, link-local and loopback addresses only; network.allow_list narrows it further), the endpoint URL, which security policies and modes are enabled, whether anonymous access is allowed, the OPC UA user accounts (names only, never passwords), which client applications are trusted, which recently tried to connect and were refused because nobody had trusted their certificate yet, and the sessions connected as of the server's last snapshot (as_of). Use it to diagnose 'my SCADA cannot connect': enabled false means the server is switched off in the app's Settings; live.needs_platform means the gateway must be updated before the app can listen; a client outside network.scope or the allow_list is refused before OPC UA starts; a client listed under rejected_clients needs its certificate trusted in this app; a BadUserAccessDenied means a wrong user or password. Names of clients and sessions are whatever the client reported about itself. This configuration exists only in this app.",
+        "route": { "method": "GET", "path": "/mcp/server" },
+        "params": []
+      },
+      {
+        "id": "tag_map",
+        "title": "Where each sensor lives in the OPC UA address space",
+        "description": "For each sensor published over OPC UA: its Atrium device_id and name, its browse path under Objects/Sensors, its NodeId, whether it is online, and the measurement names it exposes. A measurement's NodeId is ns=1;s=<device_id>/Measurements/<metric>, where <metric> is exactly the readings.metric name the platform's own telemetry tools use, so values here and in Atrium telemetry are the same series. Health values (battery, RSSI, LastSeen, Online) are under ns=1;s=<device_id>/Health/. NodeIds are built from the MAC and do not change when a sensor is renamed. Capped at 50 sensors; pass device_id for one.",
+        "route": { "method": "GET", "path": "/mcp/tag-map" },
+        "params": [
+          { "name": "device_id", "in": "query", "type": "string", "description": "A sensor's radio MAC (colon-separated, lowercase), from Atrium's device list. Omit for every published sensor." }
+        ]
+      }
+    ]
+  },
+  "ui": {
+    "icon": "UA",
+    "subtitle": "OPC UA server"
+  }
+}
