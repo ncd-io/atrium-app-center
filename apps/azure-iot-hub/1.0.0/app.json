@@ -1,0 +1,73 @@
+{
+  "id": "azure-iot-hub",
+  "name": "Azure IoT Hub",
+  "version": "1.0.0",
+  "description": "Connects the gateway to a Microsoft Azure IoT hub as a device: every sensor report as a device-to-cloud message, and each sensor's latest state in the device twin.",
+  "minPlatformVersion": "2.8.0",
+  "entries": {
+    "api": "backend/api/index.js",
+    "ingest": "backend/ingest/index.js",
+    "frontend": "frontend"
+  },
+  "capabilities": [
+    "data:read",
+    "telemetry:subscribe",
+    "mqtt:connect",
+    "secrets",
+    "events:publish",
+    "actions:provide",
+    "mcp:tools"
+  ],
+  "provides": {
+    "events": [
+      {
+        "topic": "connection.state",
+        "title": "Azure IoT Hub connection changed",
+        "description": "Whether this gateway is connected to its Azure IoT hub. One entity for the whole gateway (key \"hub\"). `connected` is \"true\" while the MQTT connection to the hub is up. `state` adds detail: not_configured (no device connection string saved), connecting (dialling), connected, or error (the hub or the platform refused the connection; `last_error` says why). `queued` counts sensor messages held in memory while offline (at most 500; they are sent on reconnect, oldest dropped first). Re-published on every change and every minute. The brief planned reconnect that renews the SAS token (about once a day) is not reported unless it takes longer than a minute. Wire `connected is false` to an email or relay to be told when cloud forwarding stops.",
+        "keyed_by": "gateway (always \"hub\")",
+        "payload": {
+          "state": "enum:not_configured,connecting,connected,error",
+          "connected": "enum:true,false",
+          "hub_host": "string?",
+          "device_id": "string?",
+          "queued": "int",
+          "messages_today": "int",
+          "last_error": "string?"
+        }
+      }
+    ],
+    "actions": [
+      {
+        "id": "message.send",
+        "title": "Send a message to Azure IoT Hub",
+        "description": "Sends one device-to-cloud message from this gateway's Azure device identity. `body` is either a JSON object (its fields are sent as-is) or plain text (sent as {\"text\": …}); the app adds message_type, gateway and timestamp. The message carries an application property message_type (default \"automation\") that IoT Hub message routing can filter on. Fails, rather than queueing, if the hub is not connected. Each call is one billed message.",
+        "params": [
+          { "name": "body", "type": "text", "title": "Message (text or JSON object)", "description": "Plain text, or a JSON object whose fields become the message body." },
+          { "name": "message_type", "type": "string", "title": "Message type", "optional": true, "placeholder": "automation", "description": "Sent as application property message_type; up to 64 characters. Default \"automation\"." }
+        ]
+      },
+      {
+        "id": "twin.report",
+        "title": "Set a device twin reported property",
+        "description": "Sets reported property automation.<name> in this gateway's Azure device twin to `value` — absolute and idempotent, so repeating it changes nothing. `value` is parsed as JSON when it is valid JSON (number, true/false, object), otherwise stored as a string; an empty value deletes the property. Property names are reduced to letters, digits, _ and - (Azure forbids '.', '$' and spaces). Kept across gateway restarts and delivered when the hub is reachable. Refused when device twin publishing is off or the hub is a Basic tier (Basic has no device twin). A single value may be at most 4 KB.",
+        "params": [
+          { "name": "name", "type": "string", "title": "Property name", "description": "Name under reported.automation, e.g. line1_alarm." },
+          { "name": "value", "type": "text", "title": "Value", "optional": true, "description": "JSON or text. Empty deletes the property." }
+        ]
+      }
+    ],
+    "reads": [
+      {
+        "id": "overview",
+        "title": "Azure IoT Hub forwarding configuration",
+        "description": "How this gateway forwards sensor data to Microsoft Azure IoT Hub, as configured by the operator: the hub host and device id it connects as (never the key), whether device-to-cloud telemetry and device-twin reporting are on, the twin update interval, per-sensor message rate limit, the hub pricing tier with its daily message quota and this configuration's estimated messages per day (over_quota true means Azure will start refusing messages before the day ends), and which whitelisted sensors are published (with the twin key each is reported under, reported.sensors.<twin_key>) and which are not. For whether the connection is up right now, read this app's connection.state event instead.",
+        "route": { "method": "GET", "path": "/ai/overview" },
+        "params": []
+      }
+    ]
+  },
+  "ui": {
+    "icon": "AZ",
+    "subtitle": "Microsoft Azure IoT Hub"
+  }
+}
